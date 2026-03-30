@@ -1,0 +1,152 @@
+county:
+  name: brown
+  state: WI
+
+portals:
+  - name: brown_county_land_records
+    fingerprint:
+      markers:
+        - "Brown County, Wisconsin"
+        - "prod-landrecords.browncountywi.gov"
+
+entry:
+  url: "https://prod-landrecords.browncountywi.gov/Search.aspx"
+
+pre_navigation:
+  steps:
+    - action: click
+      match_any:
+        - "input#ctl00_cphMainApp_btnEntryPageAccept"
+        - "input[value='I Accept']"
+      wait_for: domcontentloaded
+
+search:
+  supported_inputs:
+    - parcel_id
+    - owner_name
+    - property_address
+  inputs:
+    parcel_id:
+      selectors:
+        - "input#mtxtParcelNumber"
+        - "input[name*='mtxtParcelNumber']"
+        - "//label[contains(., 'Parcel #')]/following::input[1]"
+        - "input#f_parcel_id"
+        - "input[name*='parcel']"
+        - "input[id*='parcel']"
+        - "input[placeholder*='Parcel']"
+        - "input[type='text']"
+    owner_name:
+      selectors:
+        - "input#f_owner_name"
+        - "input[name*='owner']"
+        - "input[id*='owner']"
+        - "input[placeholder*='Owner']"
+    property_address:
+      selectors:
+        - "input#f_property_address"
+        - "input[name*='address']"
+        - "input[id*='address']"
+        - "input[placeholder*='Address']"
+  submit:
+    selectors:
+      - "input#ButtonParcelSearch"
+      - "input[value='Search For Properties']"
+      - "input#btSearch"
+      - "input[type='submit'][value='Search']"
+      - "button:has-text('Search')"
+      - "button#btSearch"
+      - "input[name='btSearch']"
+  results:
+    row_selector:
+      selectors:
+        - "table[id*='GridViewParcelResults'] tr:has(td)"
+        - "table#gvSearchResults tbody tr"
+        - "table.rgMasterTable tbody tr"
+        - "div.rgRow"
+    fields:
+      parcel_id:
+        selectors:
+          - "a[id$='LinkButtonParcelNumber']"
+          - "a[id$='LinkButtonParcel']"
+          - "a[id$='LinkButtonParcelID']"
+          - "td:nth-child(2) a"
+          - "td:nth-child(3) a"  # Assuming parcel ID is in the third column, linked
+          - "td:nth-child(3)"
+        attribute: textContent # Get text content instead of href for parcel_id from results table
+      owner_name:
+        selectors:
+          - "a[id$='LinkButtonOwner']"
+          - "span[id$='lblOwner']"
+          - "td:nth-child(4)"
+      property_address:
+        selectors:
+          - "a[id$='LinkButtonPropertyAddress']"
+          - "span[id$='lblPropertyAddress']"
+          - "td:nth-child(5)"
+      municipality:
+        selectors:
+          - "a[id$='LinkButtonMunicipality']"
+          - "td:nth-child(6)"
+      details_link:
+        selectors:
+          - "a[id$='LinkButtonParcelNumber']"
+          - "a[id$='LinkButtonParcel']"
+          - "a[id$='LinkButtonParcelID']"
+          - "td:nth-child(2) a"
+          - "td:nth-child(3) a" # Assuming parcel ID is the link to details
+        attribute: href
+
+details_page:
+  extraction_mode: "tabs" # Brown County uses tabs for tax data
+  required_tabs:
+    - "Taxes" # Explicitly listed on the screenshot
+  tabs:
+    Taxes:
+      selectors:
+        - "a#LinkButtonTaxes"
+        - "a#tab_Tax"
+        - "a:has-text('Taxes')"
+      fields:
+        current_tax_year: # Example field - need to inspect HTML for exact selectors
+          selectors:
+            - "span#lblTaxYear"
+            - "div.TaxSummary span:has-text('Tax Year:') + span"
+        total_tax:
+          selectors:
+            - "span#lblTotalTax"
+            - "div.TaxSummary span:has-text('Net Tax:') + span"
+        installment_1_amount:
+          selectors:
+            - "table#gvInstallments tr:nth-child(2) td:nth-child(2)"
+            - "table[id*='gvInstallments'] tr:nth-child(2) td:nth-child(2)"
+        installment_1_due_date:
+          selectors:
+            - "table#gvInstallments tr:nth-child(2) td:nth-child(1)"
+            - "table[id*='gvInstallments'] tr:nth-child(2) td:nth-child(1)"
+        installment_2_amount:
+          selectors:
+            - "table#gvInstallments tr:nth-child(3) td:nth-child(2)"
+            - "table[id*='gvInstallments'] tr:nth-child(3) td:nth-child(2)"
+        installment_2_due_date:
+          selectors:
+            - "table#gvInstallments tr:nth-child(3) td:nth-child(1)"
+            - "table[id*='gvInstallments'] tr:nth-child(3) td:nth-child(1)"
+  # Delinquency details can be found in "Tax History" table
+  # This will be handled by the _extract_from_table logic within extract_tax_data if it's there
+  # For Brown County, the tax history is within the "Taxes" tab, in a table.
+  # So, the direct_table logic should still be applied *after* navigating to the Taxes tab.
+  # I'll define a tax_history_table within the details_page config, but it will be
+  # used *after* the tab is clicked, not as a primary extraction_mode.
+  tax_history_table:
+    selector: "//h3[contains(., 'Tax History')]/following::table[1]"
+    row_selector: "tbody tr:not(:has-text('Total'))" # Exclude total row
+    columns:
+      tax_year: 0
+      amount: 1        # Amount
+      interest_paid: 2 # Interest Paid
+      penalties_paid: 3 # Penalties Paid
+      paid: 4          # Paid
+      # last_paid: 5   # Last Paid
+      amount_due: 6    # Amount Due
+      status: 7        # Status - EXTRACT DIRECTLY FROM TABLE

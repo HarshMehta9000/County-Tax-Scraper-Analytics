@@ -1,0 +1,10 @@
+# Core dependencies
+playwright
+pyyaml
+pandas 
+openpyxl
+pytest
+
+# Environment and config generator
+python-dotenv
+google-generativeai

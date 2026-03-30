@@ -1,0 +1,134 @@
+county:
+  name: green_lake
+  state: WI
+
+portals:
+  - name: ascent
+    fingerprint: # optional: strings to detect page flavor; can be used later
+      markers:
+        - "Ascent Land Records"
+        - "Transcendent Technologies"
+
+entry:
+  url: "https://greenlake.transcendenttech.com/LandRecords/PropertyListing/RealEstateTaxParcel#/Search"
+
+pre_navigation:
+  steps: # optional; keep empty if none
+    # - action: click
+    #   match_any:
+    #     - "button:has-text('I Accept')"
+    #   optional: true
+
+search:
+  supported_inputs: # ordered by priority for fallback
+    - parcel_id
+    - owner_name
+    - property_address
+  inputs:
+    parcel_id:
+      selectors: # Exact Angular model used for Parcel ID on Ascent page
+        - "input[data-ng-model='data.Search.ParcelNum']"
+        # Fallbacks based on autocomplete API used only for parcel lookup
+        - "input[data-asc-lookup*='LrsParcelLookup']"
+        # More generic fallbacks if the above ever change
+        - "input[aria-label*='Parcel']"
+        - "input[placeholder*='Parcel']"
+        - "input[name*='Parcel']"
+        - "input[id*='Parcel']"
+    owner_name:
+      selectors:
+        - "input[aria-label*='Owner']"
+        - "input[placeholder*='Owner']"
+        - "input[name*='Owner']"
+        - "input[id*='Owner']"
+    property_address:
+      selectors:
+        - "input[aria-label*='Address']"
+        - "input[placeholder*='Address']"
+        - "input[name*='Address']"
+        - "input[id*='Address']"
+  submit:
+    selectors:
+      - "input#btnFindNow"
+      - "input[id='btnFindNow']"
+      - "input.sg-submit-right[value='Find Now']"
+      - "input[type='submit'][value='Find Now']"
+      - "button:has-text('Find Now')"
+      - "input[type='submit'][value*='Find']"
+      - "input[type='button'][value*='Find']"
+      - "button[type='submit']"
+      - "button:has-text('Search')"
+      - "button:has-text('Find')"
+  results:
+    row_selector:
+      selectors:
+        - "table tbody tr"
+        - "table tr[data-ng-repeat*='parcel']"
+        - "table tbody tr"
+        - "div.search-results-row"
+    fields:
+      parcel_id:
+        selectors:
+          - "td:nth-child(1)"
+          - "div.parcel-id"
+      owner_name:
+        selectors:
+          - "td:nth-child(2)"
+          - "div.owner-name"
+      property_address:
+        selectors:
+          - "td:nth-child(3)"
+          - "div.property-address"
+      details_link:
+        selectors: # Link is the parcel number itself in the first column
+          - "td:nth-child(1) a"
+          - "a[href*='ParcelDetails']"
+        attribute: href
+
+details_page:
+  # Green Lake uses direct table extraction, not tabs
+  extraction_mode: "direct_table"
+
+  # Optional: expand collapsible sections if needed
+  expand_sections:
+    - selector: "section:has-text('Taxes') button" # or "text=Taxes"
+      optional: false
+
+  # Tax History Table - directly on page
+  tax_history_table:
+    selector: "section:has-text('Tax History') table:has-text('Tax Year')"
+    row_selector: "tbody tr:not(:has-text('Total'))" # Column mapping (0-indexed)
+    # Columns (ALL CELLS including hidden): Tax Year (0), Omitted (1, hidden), Tax Bill (2, hidden), Tax Bill (3, visible), Taxes Paid (4), Taxes Due (5), Interest (6), Penalty (7), Total Payoff (8)
+    # NOTE: Code uses ALL td cells (including hidden) for Green Lake to match these indices
+    columns:
+      tax_year: 0       # First column: "2025", "2024", etc.
+      tax_bill: 3       # Fourth column (visible Tax Bill) - columns 1-2 are hidden
+      taxes_paid: 4     # Fifth column: "$0.00", etc.
+      taxes_due: 5      # Sixth column: "$84.00" (outstanding amount) - PRIMARY FIELD FOR GREEN LAKE
+      interest: 6       # Seventh column: "$0.00"
+      penalty: 7        # Eighth column: "$0.00"
+      total_payoff: 8   # Ninth column: "$49.01" (fallback only)
+    # Row selector (exclude header and total rows)
+    row_selector: "tbody tr:not(:has-text('Total')):not(:has-text('Tax Year'))"
+
+  # Direct field extraction (for fields not in table)
+  direct_fields:
+    # Escrow/Installment data (if available on page)
+    installment_1_amount:
+      selectors:
+        - "text=Installment"
+        - "text:has-text('1/31')"
+    installment_1_due_date:
+      selectors:
+        - "text:has-text('1/31/2025')"
+    installment_2_amount:
+      selectors:
+        - "text:has-text('7/31')"
+    installment_2_due_date:
+      selectors:
+        - "text:has-text('7/31/2025')"
+    # Delinquency calculation date
+    delinquent_as_of_date:
+      selectors:
+        - "text:has-text('calculated to')"
+        - "text:has-text('December 31')"

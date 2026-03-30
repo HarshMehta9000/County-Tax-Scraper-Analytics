@@ -1,0 +1,106 @@
+county:
+  name: lacrosse
+  state: WI
+
+entry:
+  url: "https://pp-lacrosse-co-wi-fb.app.landnav.com/login/index/?ReturnUrl=%2FSearch%2FRealEstate%2FSearch"
+
+navigation:
+  type: row_click
+  click_target:
+    selectors:
+      - "td[data-field='UserDefinedId'] span"
+      - "td[data-field='UserDefinedId']"
+      - "td[data-field='ConcatenatedName']"
+
+pre_navigation:
+  steps:
+    - action: click
+      match_any:
+        - "button.btn.btn-primary:has-text('Accept and Sign In')"
+      wait_for: domcontentloaded
+
+search:
+  supported_inputs:
+    - parcel_id
+  inputs:
+    parcel_id:
+      selectors:
+        # Use exact field name first (this is the Parcel # field, not House #)
+        - "input[name='MinUserDefinedId']"
+        - "input[name='ParcelNumber']"
+        # Fallbacks
+        - "//label[contains(., 'Parcel #')]/following::input[1]"
+  submit:
+    selectors:
+      - "button:has-text('Search')"
+      - "button[type='submit']"
+      - "button.btn-primary"
+      - "button[id*='Search']"
+  results:
+    row_selector:
+      selectors:
+        - "tbody.kt-datatable__body tr.kt-datatable__row"
+
+    fields:
+      parcel_id:
+        selectors:
+          - "td[data-field='UserDefinedId'] span"
+
+      owner_name:
+        selectors:
+          - "td[data-field='ConcatenatedName'] span"
+
+      municipality:
+        selectors:
+          - "td[data-field='MunicipalityDescription'] span"
+
+      property_address_num:
+        selectors:
+          - "td[data-field='PropertyAddress_HouseNumber'] span"
+
+      property_address:
+        selectors:
+          - "td[data-field='PropertyAddress_StreetName'] span"
+
+      owner_status:
+        selectors:
+          - "td[data-field='OwnerStatus'] span"
+
+details_page:
+  extraction_mode: "tabs"
+  required_tabs:
+    - "Taxes"
+  tabs:
+    Taxes:
+      selectors:
+        - "a[data-tab='Taxes']"
+        - "a:has-text('Taxes')"
+      fields:
+        municipality:
+          selectors:
+            - "label:has-text('Municipality:')"
+        property_address:
+          selectors:
+            - "textarea.form-control"
+        installment_1_due_date:
+          selectors:
+            - "table#installmentsTable tbody tr:nth-child(1) td[data-field='End Date'] span"
+        installment_1_amount:
+          selectors:
+            - "table#installmentsTable tbody tr:nth-child(1) td[data-field='Total'] span"
+        installment_2_due_date:
+          selectors:
+            - "table#installmentsTable tbody tr:nth-child(2) td[data-field='End Date'] span"
+        installment_2_amount:
+          selectors:
+            - "table#installmentsTable tbody tr:nth-child(2) td[data-field='Total'] span"
+  tax_history_table:
+    selector: "table#unpaidTaxesTable"
+    row_selector: "tbody tr"
+    columns:
+      tax_year: 1
+      amount: 4      # Net Tax
+      interest_paid: 7 # Int
+      penalties_paid: 8 # Pen
+      amount_due: 10 # Total
